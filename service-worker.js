@@ -63,62 +63,69 @@ self.addEventListener('fetch', (event) => {
           return networkResponse;
         })
         .catch(() => {
-          // Si le réseau échoue (ex: hors-ligne) et que le fichier n'est pas dans le cache,
-          // vous pouvez retourner une page de secours personnalisée si vous le souhaitez.
           console.log('[Service Worker] Échec de la requête réseau (hors-ligne).');
+          return new Response('', {
+            status: 504,
+            statusText: 'Hors ligne'
+          });
         });
     })
   );
 });
 
-
 // 4. PUSH : réception et affichage des notifications
 self.addEventListener('push', (event) => {
-    event.waitUntil((async () => {
-        let data = {};
+  event.waitUntil((async () => {
+    let data = {};
 
-        try {
-            data = event.data ? event.data.json() : {};
-        } catch (error) {
-            console.error('[Push] Données invalides :', error);
-        }
-
-        const title = data.title || 'Nouvelle notification';
-        const options = {
-            body: data.body || 'Une nouvelle information est disponible.',
-            icon: new URL('icons/icon-192.png', self.registration.scope).href,
-            tag: data.tag || 'planning-notification',
-            data: {
-                url: data.url || './'
-            }
+    if (event.data) {
+      try {
+        data = event.data.json();
+      } catch (error) {
+        console.warn('[Push] Payload texte reçu (non-JSON) :', error.message);
+        data = {
+          body: event.data.text()
         };
+      }
+    }
 
-        await self.registration.showNotification(title, options);
-    })());
+    const title = data.title || 'Nouvelle notification';
+    const options = {
+      body: data.body || 'Une nouvelle information est disponible.',
+      icon: new URL(data.icon || 'icons/icon-192.png', self.registration.scope).href,
+      badge: new URL(data.badge || 'icons/icon-192.png', self.registration.scope).href,
+      tag: data.tag || 'planning-notification',
+      data: {
+        url: data.url || './'
+      }
+    };
+
+    await self.registration.showNotification(title, options);
+  })());
 });
 
 // 5. CLIC : ouverture de l'application
 self.addEventListener('notificationclick', (event) => {
-    event.notification.close();
+  event.notification.close();
 
-    event.waitUntil((async () => {
-        const targetUrl = new URL(
-            event.notification.data?.url || './',
-            self.registration.scope
-        ).href;
+  event.waitUntil((async () => {
+    const targetUrl = new URL(
+      event.notification.data?.url || './',
+      self.registration.scope
+    ).href;
 
-        const windows = await self.clients.matchAll({
-            type: 'window',
-            includeUncontrolled: true
-        });
+    const windows = await self.clients.matchAll({
+      type: 'window',
+      includeUncontrolled: true
+    });
 
-        for (const client of windows) {
-            if (client.url.startsWith(self.registration.scope)) {
-                await client.navigate(targetUrl);
-                return client.focus();
-            }
-        }
+    for (const client of windows) {
+      if (client.url.startsWith(self.registration.scope)) {
+        await client.navigate(targetUrl);
+        return client.focus();
+      }
+    }
 
-        return self.clients.openWindow(targetUrl);
-    })());
+    return self.clients.openWindow(targetUrl);
+  })());
 });
