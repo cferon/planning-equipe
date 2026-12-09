@@ -70,3 +70,55 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
+
+
+// 4. PUSH : réception et affichage des notifications
+self.addEventListener('push', (event) => {
+    event.waitUntil((async () => {
+        let data = {};
+
+        try {
+            data = event.data ? event.data.json() : {};
+        } catch (error) {
+            console.error('[Push] Données invalides :', error);
+        }
+
+        const title = data.title || 'Nouvelle notification';
+        const options = {
+            body: data.body || 'Une nouvelle information est disponible.',
+            icon: new URL('icons/icon-192.png', self.registration.scope).href,
+            tag: data.tag || 'planning-notification',
+            data: {
+                url: data.url || './'
+            }
+        };
+
+        await self.registration.showNotification(title, options);
+    })());
+});
+
+// 5. CLIC : ouverture de l'application
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+
+    event.waitUntil((async () => {
+        const targetUrl = new URL(
+            event.notification.data?.url || './',
+            self.registration.scope
+        ).href;
+
+        const windows = await self.clients.matchAll({
+            type: 'window',
+            includeUncontrolled: true
+        });
+
+        for (const client of windows) {
+            if (client.url.startsWith(self.registration.scope)) {
+                await client.navigate(targetUrl);
+                return client.focus();
+            }
+        }
+
+        return self.clients.openWindow(targetUrl);
+    })());
+});

@@ -5,6 +5,80 @@
 const SUPABASE_URL = 'https://yquckrujyggjhpovbgfi.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_8QyDkTgaV303nNwaYqbYTQ_rXyftELQ';
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const VAPID_PUBLIC_KEY = 'BPcVfObFXhTMZmJ8trVi8D3S8vOra8zT8uirrsYLaS7nxVqufuBNemTAkWfUtdhjzUMZXWSB3qfqeZhpD2NvIHk';
+
+function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - base64String.length % 4) % 4);
+    const base64 = (base64String + padding)
+        .replace(/-/g, '+')
+        .replace(/_/g, '/');
+
+    const raw = atob(base64);
+    return Uint8Array.from(raw, char => char.charCodeAt(0));
+}
+
+async function enableCoachPushNotifications() {
+    try {
+        if (!currentMember?.coach_id) {
+            notice('Impossible d’identifier ton compte coach.');
+            return;
+        }
+
+        if (!('serviceWorker' in navigator) ||
+            !('PushManager' in window) ||
+            !('Notification' in window)) {
+            notice('Les notifications ne sont pas prises en charge par ce navigateur.');
+            return;
+        }
+
+        if (!VAPID_PUBLIC_KEY ||
+            VAPID_PUBLIC_KEY === 'COLLER_ICI_LA_CLE_PUBLIQUE') {
+            notice('La clé publique VAPID doit être renseignée.');
+            return;
+        }
+
+        const permission = await Notification.requestPermission();
+
+        if (permission !== 'granted') {
+            notice('Autorisation des notifications non accordée.');
+            return;
+        }
+
+        const registration = await navigator.serviceWorker.ready;
+
+        let subscription = await registration.pushManager.getSubscription();
+
+        if (!subscription) {
+            subscription = await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+            });
+        }
+
+        const subscriptionData = subscription.toJSON();
+
+        const { error } = await db
+            .from('coach_push_subscriptions')
+            .upsert({
+                coach_id: currentMember.coach_id,
+                endpoint: subscription.endpoint,
+                subscription: subscriptionData,
+                updated_at: new Date().toISOString()
+            }, {
+                onConflict: 'endpoint'
+            });
+
+        if (error) throw error;
+
+        notice('Notifications activées sur cet appareil !');
+
+    } catch (error) {
+        console.error('Erreur activation notifications :', error);
+        notice('Activation impossible : ' + (error.message || error));
+    }
+}
+
 const days = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 const colors = { Pretty: '#16865a', Marine: '#3264cf', Manuella: '#8750b5', JC: '#bf6b10', Cyrielle: '#d13e8a', Melvil: '#087e8b', Gwen: '#a23e48' };
 let coaches = [], series = [], availability = [], exceptions = [], dayClosures = [], active = '', view = 'all', currentWeek = '', session = null, initBusy = false, currentMember = null, isAdmin = false;
@@ -546,6 +620,20 @@ function render() {
         };
         tabs.append(b);
     });
+
+    // Bouton d'activation des notifications pour le coach connecté
+    if (!isAdmin && currentMember?.coach_id) {
+        const pushButton = document.createElement('button');
+        pushButton.type = 'button';
+        pushButton.textContent = '🔔 Activer les notifications';
+        pushButton.style.cssText =
+            'margin:5px;padding:7px 10px;font-size:12px';
+
+        pushButton.onclick = enableCoachPushNotifications;
+
+        tabs.append(pushButton);
+    }
+
     const managing = view === 'manage'; 
 
     // Le panneau de création de cours est visible uniquement en gestion.
@@ -2002,8 +2090,10 @@ db.auth.onAuthStateChange((_event, s) => { session = s; if (s)
 init();
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/service-worker.js')
-            .then(reg => console.log('Service Worker enregistré !', reg))
-            .catch(err => console.log('Échec de l\'enregistrement :', err));
+        navigator.serviceWorker.register('./service-worker.js', {
+            scope: './'
+        })
+        .then(reg => console.log('Service Worker enregistré !', reg))
+        .catch(err => console.log('Échec de l\'enregistrement :', err));
     });
 }
