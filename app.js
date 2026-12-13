@@ -83,8 +83,8 @@ async function autoRegisterCoachPush() {
     if (isAdmin || !currentMember?.coach_id) return;
 
     if (!('serviceWorker' in navigator) ||
-        !('PushManager' in window) ||
-        !('Notification' in window)) return;
+      !('PushManager' in window) ||
+      !('Notification' in window)) return;
 
     if (!VAPID_PUBLIC_KEY) return;
 
@@ -444,6 +444,7 @@ function openNotificationCenter() {
       `;
 
       const message = document.createElement('div');
+      message.style.whiteSpace = 'pre-line';
       message.textContent = n.body || n.title || 'Notification';
       item.append(message);
 
@@ -1846,6 +1847,26 @@ async function deleteOccurrence(c) {
     if (!confirm(`Supprimer définitivement le cours « ${c.display_name} » du ${dateFr(c.occurrence_date)} ?`)) {
       return;
     }
+    const existingException = exceptions.find(
+      x => x.series_id === s.id &&
+        x.occurrence_date === c.occurrence_date
+    );
+
+    const { error: cancellationError } = await db
+      .from('course_occurrence_exceptions')
+      .upsert({
+        series_id: s.id,
+        occurrence_date: c.occurrence_date,
+        is_cancelled: true,
+        overrides: existingException?.overrides || {},
+        created_by: session.user.id
+      }, {
+        onConflict: 'series_id,occurrence_date'
+      });
+
+    if (cancellationError) {
+      return notice('Annulation impossible : ' + cancellationError.message);
+    }
     // Supprimer d'abord les disponibilités associées.
     const { error: availabilityError } = await db
       .from('coach_availability')
@@ -1877,7 +1898,25 @@ async function deleteOccurrence(c) {
   }
   const choice = prompt(`Supprimer « ${c.display_name} » (${dateFr(c.occurrence_date)}) :\n\n1 = cette occurrence uniquement\n2 = cette occurrence et toutes les suivantes\n3 = annuler`, '1');
   if (choice === '1') {
-    const { error } = await db.from('course_occurrence_exceptions').upsert({ series_id: c.id, occurrence_date: c.occurrence_date, is_cancelled: true, created_by: session.user.id }, { onConflict: 'series_id,occurrence_date' });
+    const existingException = exceptions.find(
+      x => x.series_id === c.id &&
+        x.occurrence_date === c.occurrence_date
+    );
+
+    const existingOverrides = existingException?.overrides || {};
+
+    const { error } = await db
+      .from('course_occurrence_exceptions')
+      .upsert({
+        series_id: c.id,
+        occurrence_date: c.occurrence_date,
+        is_cancelled: true,
+        overrides: existingOverrides,
+        created_by: session.user.id
+      }, {
+        onConflict: 'series_id,occurrence_date'
+      });
+
     if (error) {
       notice('Suppression impossible : ' + error.message);
       return;
