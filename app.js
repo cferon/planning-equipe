@@ -32,8 +32,7 @@ async function enableCoachPushNotifications() {
       return;
     }
 
-    if (!VAPID_PUBLIC_KEY ||
-      VAPID_PUBLIC_KEY === 'BPcVfObFXhTMZmJ8trVi8D3S8vOra8zT8uirrsYLaS7nxVqufuBNemTAkWfUtdhjzUMZXWSB3qfqeZhpD2NvIHk') {
+    if (!VAPID_PUBLIC_KEY) {
       notice('La clé publique VAPID doit être renseignée.');
       return;
     }
