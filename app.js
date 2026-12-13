@@ -78,54 +78,46 @@ async function enableCoachPushNotifications() {
   }
 }
 
-async function refreshCoachPushButton(button) {
+async function autoRegisterCoachPush() {
   try {
+    if (isAdmin || !currentMember?.coach_id) return;
+
+    if (!('serviceWorker' in navigator) ||
+        !('PushManager' in window) ||
+        !('Notification' in window)) return;
+
+    if (!VAPID_PUBLIC_KEY) return;
+
+    // Ne jamais demander automatiquement une nouvelle autorisation
+    if (Notification.permission !== 'granted') return;
+
     const registration = await navigator.serviceWorker.ready;
-    const subscription = await registration.pushManager.getSubscription();
 
-    button.textContent = subscription
-      ? '🔔 Désactiver les notifications'
-      : '🔔 Activer les notifications';
+    let subscription = await registration.pushManager.getSubscription();
 
-    button.disabled = false;
-  } catch (error) {
-    console.error('Vérification abonnement impossible :', error);
-    button.textContent = '🔔 État des notifications inconnu';
-    button.disabled = false;
-  }
-}
-
-async function toggleCoachPushNotifications(button) {
-  button.disabled = true;
-
-  try {
-    const registration = await navigator.serviceWorker.ready;
-    const subscription = await registration.pushManager.getSubscription();
-
-    if (subscription) {
-      // Supprime uniquement l'abonnement de cet appareil dans Supabase
-      const { error } = await db
-        .from('coach_push_subscriptions')
-        .delete()
-        .eq('endpoint', subscription.endpoint)
-        .eq('coach_id', currentMember.coach_id);
-
-      if (error) throw error;
-
-      // Désabonne cet appareil du service Push
-      await subscription.unsubscribe();
-
-      notice('Notifications désactivées sur cet appareil.');
-    } else {
-      await enableCoachPushNotifications();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+      });
     }
 
-  } catch (error) {
-    console.error('Erreur gestion notifications :', error);
-    notice('Impossible de modifier les notifications : ' + (error.message || error));
-  }
+    const { error } = await db
+      .from('coach_push_subscriptions')
+      .upsert({
+        coach_id: currentMember.coach_id,
+        endpoint: subscription.endpoint,
+        subscription: subscription.toJSON(),
+        updated_at: new Date().toISOString()
+      }, {
+        onConflict: 'endpoint'
+      });
 
-  await refreshCoachPushButton(button);
+    if (error) throw error;
+
+  } catch (error) {
+    console.warn('Activation automatique des notifications impossible :', error);
+  }
 }
 
 const days = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
@@ -451,21 +443,9 @@ function openNotificationCenter() {
         font-weight: ${n.read_at ? 'normal' : 'bold'};
       `;
 
-      const details = Array.isArray(n.details)
-        ? n.details
-        : (n.details ? [n.details] : []);
-
-      details.forEach(d => {
-        const course = document.createElement('div');
-        course.style.fontWeight = 'bold';
-        course.textContent = d.course_name || n.title || 'Nouveau cours';
-        item.append(course);
-
-        const info = document.createElement('div');
-        info.textContent =
-          `${dateFr(d.occurrence_date)} · ${String(d.start_time || '').slice(0, 5)} · ${d.duration_minutes || 60} min`;
-        item.append(info);
-      });
+      const message = document.createElement('div');
+      message.textContent = n.body || n.title || 'Notification';
+      item.append(message);
 
       const date = document.createElement('small');
       date.textContent = new Date(n.created_at).toLocaleString('fr-FR');
@@ -546,6 +526,7 @@ async function init() {
       }
       await loadWeek();
       await loadCoachNotifications();
+      await autoRegisterCoachPush();
       render();
     }
   finally {
@@ -814,35 +795,19 @@ function render() {
     tabs.append(b);
   });
 
-  // Bouton d'activation/désactivation des notifications
+  // Centre de notifications
   if (!isAdmin && currentMember?.coach_id) {
-    const pushButton = document.createElement('button');
-    pushButton.type = 'button';
-    pushButton.textContent = '🔔 Vérification...';
-    pushButton.disabled = true;
-    pushButton.style.cssText =
+    const unreadCount = coachNotifications.filter(n => !n.read_at).length;
+
+    const notificationButton = document.createElement('button');
+    notificationButton.type = 'button';
+    notificationButton.textContent = `🔔 Notifications${unreadCount ? ' (' + unreadCount + ')' : ''}`;
+    notificationButton.style.cssText =
       'margin:5px;padding:7px 10px;font-size:12px';
 
-    pushButton.onclick = () => toggleCoachPushNotifications(pushButton);
+    notificationButton.onclick = () => openNotificationCenter();
 
-    tabs.append(pushButton);
-
-    refreshCoachPushButton(pushButton);
-
-    // Centre de notifications
-    if (!isAdmin && currentMember?.coach_id) {
-      const unreadCount = coachNotifications.filter(n => !n.read_at).length;
-
-      const notificationButton = document.createElement('button');
-      notificationButton.type = 'button';
-      notificationButton.textContent = `🔔 Notifications${unreadCount ? ' (' + unreadCount + ')' : ''}`;
-      notificationButton.style.cssText =
-        'margin:5px;padding:7px 10px;font-size:12px';
-
-      notificationButton.onclick = () => openNotificationCenter();
-
-      tabs.append(notificationButton);
-    }
+    tabs.append(notificationButton);
   }
 
   const managing = view === 'manage';
