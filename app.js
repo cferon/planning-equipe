@@ -451,9 +451,21 @@ function openNotificationCenter() {
         font-weight: ${n.read_at ? 'normal' : 'bold'};
       `;
 
-      const message = document.createElement('div');
-      message.textContent = n.body || n.title || 'Notification';
-      item.append(message);
+      const details = Array.isArray(n.details)
+        ? n.details
+        : (n.details ? [n.details] : []);
+
+      details.forEach(d => {
+        const course = document.createElement('div');
+        course.style.fontWeight = 'bold';
+        course.textContent = d.course_name || n.title || 'Nouveau cours';
+        item.append(course);
+
+        const info = document.createElement('div');
+        info.textContent =
+          `${dateFr(d.occurrence_date)} · ${String(d.start_time || '').slice(0, 5)} · ${d.duration_minutes || 60} min`;
+        item.append(info);
+      });
 
       const date = document.createElement('small');
       date.textContent = new Date(n.created_at).toLocaleString('fr-FR');
