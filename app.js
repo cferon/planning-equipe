@@ -353,7 +353,7 @@ async function loadCoachNotifications() {
     .select('id,title,body,details,created_at,read_at')
     .eq('coach_id', currentMember.coach_id)
     .order('created_at', { ascending: false })
-    .limit(50);
+    .limit(20);
 
   if (error) {
     console.warn('Erreur de chargement des notifications :', error.message);
