@@ -363,12 +363,43 @@ async function loadCoachNotifications() {
   coachNotifications = data || [];
 }
 
-function openNotificationCenter() {
+async function openNotificationCenter() {
   let panel = $('notificationCenter');
 
   if (panel) {
     panel.remove();
     return;
+  }
+
+  // Marquer toutes les notifications comme lues à l'ouverture.
+  const unreadNotifications = coachNotifications.filter(n => !n.read_at);
+
+  if (unreadNotifications.length) {
+    const readAt = new Date().toISOString();
+
+    const { error } = await db
+      .from('coach_notifications')
+      .update({ read_at: readAt })
+      .eq('coach_id', currentMember.coach_id)
+      .is('read_at', null);
+
+    if (error) {
+      console.warn('Erreur de mise à jour des notifications :', error.message);
+    } else {
+      coachNotifications.forEach(n => {
+        if (!n.read_at) n.read_at = readAt;
+      });
+    }
+  }
+
+  // Actualiser le compteur.
+  const notificationButton = [...document.querySelectorAll('#coachTabs button')]
+    .find(b => b.textContent.includes('Notifications'));
+
+  if (notificationButton) {
+    const unreadCount = coachNotifications.filter(n => !n.read_at).length;
+    notificationButton.textContent =
+      `🔔 Notifications${unreadCount ? ' (' + unreadCount + ')' : ''}`;
   }
 
   panel = document.createElement('div');
@@ -400,22 +431,8 @@ function openNotificationCenter() {
   } else {
     coachNotifications.forEach(n => {
       const item = document.createElement('div');
+
       item.onclick = async () => {
-        if (!n.read_at) {
-          const { error } = await db
-            .from('coach_notifications')
-            .update({ read_at: new Date().toISOString() })
-            .eq('id', n.id)
-            .eq('coach_id', currentMember.coach_id);
-
-          if (error) {
-            console.warn('Erreur de mise à jour :', error.message);
-            return;
-          }
-
-          n.read_at = new Date().toISOString();
-        }
-
         const detail = Array.isArray(n.details) ? n.details[0] : n.details;
 
         if (detail?.occurrence_date) {
@@ -425,22 +442,14 @@ function openNotificationCenter() {
           render();
         }
 
-        const notificationButton = [...document.querySelectorAll('#coachTabs button')]
-          .find(b => b.textContent.includes('Notifications'));
-
-        if (notificationButton) {
-          const unreadCount = coachNotifications.filter(n => !n.read_at).length;
-          notificationButton.textContent =
-            `🔔 Notifications${unreadCount ? ' (' + unreadCount + ')' : ''}`;
-        }
-
         panel.remove();
       };
+
       item.style.cssText = `
         padding: 10px 0;
         border-bottom: 1px solid #eee;
         cursor: pointer;
-        font-weight: ${n.read_at ? 'normal' : 'bold'};
+        font-weight: normal;
       `;
 
       const message = document.createElement('div');
