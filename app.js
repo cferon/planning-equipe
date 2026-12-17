@@ -404,25 +404,22 @@ async function openNotificationCenter() {
 
   panel = document.createElement('div');
   panel.id = 'notificationCenter';
-  panel.style.cssText = `
-    position: fixed;
-    top: 80px;
-    right: 15px;
-    width: min(360px, calc(100vw - 30px));
-    max-height: 70vh;
-    overflow-y: auto;
-    background: white;
-    color: #222;
-    border: 1px solid #ddd;
-    border-radius: 12px;
-    padding: 15px;
-    box-shadow: 0 4px 18px rgba(0,0,0,.2);
-    z-index: 9999;
-  `;
+
+  const header = document.createElement('div');
+  header.className = 'notification-header';
 
   const title = document.createElement('h3');
   title.textContent = 'Mes notifications';
-  panel.append(title);
+
+  const closeButton = document.createElement('button');
+  closeButton.className = 'notification-close';
+  closeButton.textContent = '✕';
+  closeButton.setAttribute('aria-label', 'Fermer les notifications');
+
+  closeButton.onclick = () => panel.remove();
+
+  header.append(title, closeButton);
+  panel.append(header);
 
   if (!coachNotifications.length) {
     const empty = document.createElement('p');
@@ -445,12 +442,7 @@ async function openNotificationCenter() {
         panel.remove();
       };
 
-      item.style.cssText = `
-        padding: 10px 0;
-        border-bottom: 1px solid #eee;
-        cursor: pointer;
-        font-weight: normal;
-      `;
+      item.className = 'notification-item';
 
       const message = document.createElement('div');
       message.style.whiteSpace = 'pre-line';
