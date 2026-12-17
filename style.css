@@ -667,3 +667,14 @@ button {
   cursor: pointer;
   font-weight: normal;
 }
+
+#notificationCenter .notification-message {
+  white-space: pre-line;
+}
+
+#notificationCenter .notification-date {
+  display: block;
+  color: #64748b;
+  font-size: 11px;
+  margin-top: 4px;
+}

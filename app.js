@@ -445,11 +445,12 @@ async function openNotificationCenter() {
       item.className = 'notification-item';
 
       const message = document.createElement('div');
-      message.style.whiteSpace = 'pre-line';
+      message.className = 'notification-message';
       message.textContent = n.body || n.title || 'Notification';
       item.append(message);
 
       const date = document.createElement('small');
+      date.className = 'notification-date';
       date.textContent = new Date(n.created_at).toLocaleString('fr-FR');
       item.append(date);
 
