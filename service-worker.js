@@ -1,10 +1,13 @@
 // Nom et version du cache (changez la version 'v1' en 'v2', etc., si vous mettez à jour votre site)
-const CACHE_NAME = 'mon-app-v1';
+const CACHE_NAME = 'mon-app-v2';
 
 // Liste des fichiers de base à mettre en cache dès l'installation
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
+  './app.js',
+  './style.css',
+  './logo.png',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',

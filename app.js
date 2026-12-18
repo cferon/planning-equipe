@@ -126,6 +126,9 @@ let coaches = [], series = [], availability = [], exceptions = [], dayClosures =
 let cleanupMonths = [];
 let weekLoadVersion = 0;
 const availabilityQueues = new Map();
+const exceptionByKey = new Map();
+const availabilityByKey = new Map();
+const closureByDate = new Map();
 const $ = id => document.getElementById(id);
 let coachNotifications = [];
 // ============================================================================
@@ -621,6 +624,14 @@ async function loadWeek() {
   const nextClosures = closures.data || [];
 
   // On conserve toutes les occurrences, même celles qui sont annulées.
+  exceptionByKey.clear();
+  for (const exception of nextExceptions) {
+    exceptionByKey.set(
+      exception.series_id + '|' + exception.occurrence_date,
+      exception
+    );
+  }
+
   nextSeries = nextSeries
     .filter(s => {
       const d = plusDays(week, s.weekday - 1);
@@ -630,11 +641,7 @@ async function loadWeek() {
     })
     .map(s => {
       const d = plusDays(week, s.weekday - 1);
-
-      const x = nextExceptions.find(x =>
-        x.series_id === s.id &&
-        x.occurrence_date === d
-      );
+      const x = exceptionByKey.get(s.id + '|' + d);
 
       return {
         ...s,
@@ -669,14 +676,45 @@ async function loadWeek() {
   exceptions = nextExceptions;
   dayClosures = nextClosures;
   availability = av.data || [];
+
+  availabilityByKey.clear();
+  for (const availabilityRow of availability) {
+    availabilityByKey.set(
+      availabilityRow.coach_id + '|' +
+      availabilityRow.series_id + '|' +
+      availabilityRow.occurrence_date,
+      availabilityRow
+    );
+  }
+
+  closureByDate.clear();
+  for (const closure of dayClosures) {
+    closureByDate.set(closure.occurrence_date, closure);
+  }
 }
 // ============================================================================
 // 6. GESTION DES AFFECTATIONS ET DES DISPONIBILITÉS
 // ============================================================================
-function getAssignedIds(overrides) { const ids = Array.isArray(overrides?.assigned_coach_ids) ? overrides.assigned_coach_ids : []; const legacy = overrides?.assigned_coach_id; return [...new Set([...ids, ...(legacy ? [legacy] : [])])]; }
-function getStatus(c, coach) { return availability.find(a => a.series_id === c.id && a.occurrence_date === c.occurrence_date && a.coach_id === coach.id)?.status || ''; }
+function getAssignedIds(overrides) {
+  const ids = Array.isArray(overrides?.assigned_coach_ids)
+    ? overrides.assigned_coach_ids
+    : [];
+  const legacy = overrides?.assigned_coach_id;
+  return [...new Set([...ids, ...(legacy ? [legacy] : [])])];
+}
+
+function getException(course) {
+  return exceptionByKey.get(course.id + '|' + course.occurrence_date);
+}
+
+function getStatus(course, coach) {
+  return availabilityByKey.get(
+    coach.id + '|' + course.id + '|' + course.occurrence_date
+  )?.status || '';
+}
+
 function getDayCancellationReason(date) {
-  const closure = dayClosures.find(x => x.occurrence_date === date);
+  const closure = closureByDate.get(date);
   return typeof closure?.reason === 'string' ? closure.reason : '';
 }
 async function clearDayCancellationReason(date) {
@@ -714,6 +752,7 @@ async function clearDayCancellationReason(date) {
   }
   // Met également à jour l'affichage en mémoire.
   dayClosures = dayClosures.filter(x => x.occurrence_date !== date);
+  closureByDate.delete(date);
   return null;
 }
 
@@ -749,7 +788,7 @@ async function finalizeDayAsNormal(date) {
 
 async function setStatus(c, coach, requestedStatus) {
   const key = [coach.id, c.id, c.occurrence_date].join('|'); const previous = availabilityQueues.get(key) || Promise.resolve(); const task = previous.catch(() => { }).then(async () => {
-    const current = getStatus(c, coach), status = current === requestedStatus ? '' : requestedStatus, old = availability.find(a => a.series_id === c.id && a.occurrence_date === c.occurrence_date && a.coach_id === coach.id); let result; if (status === '') {
+    const current = getStatus(c, coach), status = current === requestedStatus ? '' : requestedStatus, old = availabilityByKey.get(key); let result; if (status === '') {
       if (old)
         result = await db.from('coach_availability').delete().eq('coach_id', coach.id).eq('series_id', c.id).eq('occurrence_date', c.occurrence_date);
     }
@@ -830,7 +869,7 @@ function render() {
   weeklySummary.classList.toggle('hidden', view !== 'all');
   if (view === 'all') {
     const assignmentFor = c => {
-      const e = exceptions.find(x => x.series_id === c.id && x.occurrence_date === c.occurrence_date);
+      const e = getException(c);
       return getAssignedIds(e?.overrides);
     };
     const assignedTotal = displayedSeries.filter(c => assignmentFor(c).length).length;
@@ -907,7 +946,7 @@ function render() {
           x.occurrence_date === dayDateForAlerts
         )
         .map(course => {
-          const ex = exceptions.find(e => e.series_id === course.id && e.occurrence_date === course.occurrence_date);
+          const ex = getException(course);
           const assignedIds = getAssignedIds(ex?.overrides);
           if (!assignedIds.length)
             return null;
@@ -1057,7 +1096,7 @@ function render() {
       const dayDate = plusDays(currentWeek, i);
       const dayCourses = displayedSeries.filter(x => x.weekday === i + 1 && x.occurrence_date === dayDate);
       const dayAssigned = dayCourses.filter(x => {
-        const e = exceptions.find(z => z.series_id === x.id && z.occurrence_date === x.occurrence_date);
+        const e = getException(x);
         return getAssignedIds(e?.overrides).length > 0;
       }).length;
       const daily = document.createElement('span');
@@ -1074,7 +1113,7 @@ function render() {
         ? displayedSeries
           .filter(x => x.weekday === i + 1 && x.occurrence_date === dayDate)
           .filter(x => {
-            const ex = exceptions.find(e => e.series_id === x.id && e.occurrence_date === x.occurrence_date);
+              const ex = getException(x);
             return getAssignedIds(ex?.overrides).includes(selected.id);
           }).length
         : 0;
@@ -1109,7 +1148,7 @@ function render() {
         if (c.is_cancelled) {
           card.classList.add('cancelled-course');
         }
-        const occurrenceException = exceptions.find(x => x.series_id === c.id && x.occurrence_date === c.occurrence_date);
+        const occurrenceException = getException(c);
         const occurrenceOverrides = occurrenceException?.overrides && typeof occurrenceException.overrides === 'object'
           ? occurrenceException.overrides
           : {};
@@ -1272,7 +1311,7 @@ function render() {
           card.append(tags);
         }
         else if (view === 'all') {
-          const currentException = exceptions.find(x => x.series_id === c.id && x.occurrence_date === c.occurrence_date);
+          const currentException = getException(c);
           const currentOverrides = currentException?.overrides && typeof currentException.overrides === 'object'
             ? currentException.overrides
             : {};
@@ -1456,10 +1495,7 @@ async function cancelDayOccurrences(dayDate, weekday) {
 
   // Annulation de toutes les occurrences, ponctuelles ou récurrentes.
   const payload = dayCourses.map(course => {
-    const existing = exceptions.find(e =>
-      e.series_id === course.id &&
-      e.occurrence_date === dayDate
-    );
+    const existing = getException(course);
 
     return {
       series_id: course.id,
@@ -1553,10 +1589,7 @@ async function restoreDayOccurrences(dayDate, weekday) {
 
   // Réactivation des occurrences en conservant leurs surcharges.
   const payload = dayCourses.map(course => {
-    const existing = exceptions.find(e =>
-      e.series_id === course.id &&
-      e.occurrence_date === dayDate
-    );
+    const existing = getException(course);
 
     return {
       series_id: course.id,
@@ -1753,7 +1786,7 @@ async function editCourseField(c, field) {
   if (error)
     return notice('Modification de ' + label.toLowerCase() + ' impossible : ' + error.message);
   if (overrideKey) {
-    const ex = exceptions.find(x => x.series_id === s.id && x.occurrence_date === c.occurrence_date);
+    const ex = getException(c);
     if (ex && ex.overrides) {
       const overrides = { ...ex.overrides };
       delete overrides[overrideKey];
@@ -1820,7 +1853,7 @@ async function editCourseSeries(c) {
       saveBtn.textContent = 'Enregistrer';
       return notice('Modification impossible : ' + error.message);
     }
-    const ex = exceptions.find(x => x.series_id === s.id && x.occurrence_date === c.occurrence_date);
+    const ex = getException(c);
     if (ex && ex.overrides) {
       const overrides = { ...ex.overrides };
       delete overrides.override_course_name;
@@ -1849,10 +1882,7 @@ async function deleteOccurrence(c) {
     if (!confirm(`Supprimer définitivement le cours « ${c.display_name} » du ${dateFr(c.occurrence_date)} ?`)) {
       return;
     }
-    const existingException = exceptions.find(
-      x => x.series_id === s.id &&
-        x.occurrence_date === c.occurrence_date
-    );
+    const existingException = getException(c);
 
     const { error: cancellationError } = await db
       .from('course_occurrence_exceptions')
@@ -1900,10 +1930,7 @@ async function deleteOccurrence(c) {
   }
   const choice = prompt(`Supprimer « ${c.display_name} » (${dateFr(c.occurrence_date)}) :\n\n1 = cette occurrence uniquement\n2 = cette occurrence et toutes les suivantes\n3 = annuler`, '1');
   if (choice === '1') {
-    const existingException = exceptions.find(
-      x => x.series_id === c.id &&
-        x.occurrence_date === c.occurrence_date
-    );
+    const existingException = getException(c);
 
     const existingOverrides = existingException?.overrides || {};
 
