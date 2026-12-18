@@ -639,7 +639,12 @@ button {
   border-radius: 50%;
   width: 32px;
   height: 32px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-size: 18px;
+  line-height: 1;
   cursor: pointer;
 }
 
