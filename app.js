@@ -1344,10 +1344,11 @@ function render() {
           if (assignedCoaches.length) {
             assignedCoaches.forEach(coach => {
               const tag = document.createElement('span');
-              tag.className = 'tag';
+              tag.className = 'coach-assigned-badge';
               tag.textContent = coach.name;
               tag.style.color = colors[coach.name] || '#475569';
-              tag.style.fontWeight = '800';
+              tag.style.borderColor = colors[coach.name] || '#cbd5e1';
+              tag.style.backgroundColor = '#f8fafc';
               assignmentInfo.append(tag);
             });
           } else {
