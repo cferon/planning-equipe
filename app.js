@@ -823,7 +823,7 @@ function render() {
   if (!coaches.some(c => c.name === active)) {
     active = (coaches.find(c => !isAdmin && c.id === currentMember?.coach_id) || coaches[0])?.name || '';
   }
-  if (!isAdmin && view !== 'coach')
+  if (!isAdmin && !['coach', 'readonly'].includes(view))
     view = 'coach';
   (isAdmin ? coaches : coaches.filter(c => c.id === currentMember?.coach_id)).forEach(c => {
     const b = document.createElement('button');
@@ -836,6 +836,21 @@ function render() {
     };
     tabs.append(b);
   });
+
+  // Accès coach à la Vue complète en lecture seule
+  if (!isAdmin) {
+    const fullViewButton = document.createElement('button');
+    fullViewButton.type = 'button';
+    fullViewButton.textContent = 'Vue complète';
+    fullViewButton.style.cssText = 'margin:5px;padding:7px 10px;font-size:12px';
+
+    fullViewButton.onclick = () => {
+      view = view === 'readonly' ? 'coach' : 'readonly';
+      render();
+    };
+
+    tabs.append(fullViewButton);
+  }
 
   // Centre de notifications
   if (!isAdmin && currentMember?.coach_id) {
@@ -931,7 +946,9 @@ function render() {
   }
   $('hint').textContent = view === 'coach'
     ? `Semaine du ${currentWeek} · Mode ${active} : cliquez sur un cours pour modifier votre disponibilité. Les réponses des autres coachs restent visibles.`
-    : 'Vue complète : réponses de tous les coachs. Choisissez un coach pour modifier sa réponse.';
+    : view === 'readonly'
+      ? `Semaine du ${currentWeek} · Vue complète : planning de tous les coachs, en lecture seule.`
+      : 'Vue complète : réponses de tous les coachs. Choisissez un coach pour modifier sa réponse.';
   $('weekTitle').textContent = 'Semaine du ' + currentWeek;
   const board = $('board');
   board.innerHTML = '';
@@ -1318,6 +1335,21 @@ function render() {
             });
           card.append(tags);
         }
+        else if (view === 'readonly') {
+          const assignmentInfo = document.createElement('div');
+          assignmentInfo.style.cssText =
+            'margin-top:7px;font-size:12px;color:#475569';
+
+          if (assignedCoachIds.length) {
+            assignmentInfo.textContent = assignedCoaches.length
+              ? assignedCoaches.map(coach => coach.name + ' anime').join(' · ')
+              : 'Pas de coach affecté';
+          } else {
+            assignmentInfo.textContent = 'Pas de coach affecté';
+          }
+
+          card.append(assignmentInfo);
+        }
         else if (view === 'all') {
           const currentException = getException(c);
           const currentOverrides = currentException?.overrides && typeof currentException.overrides === 'object'
@@ -1441,7 +1473,9 @@ function render() {
   });
   $('summary').textContent = managing
     ? `${displayedSeries.length} cours affichés · Gestion des cours`
-    : `${displayedSeries.length} cours affichés · ${availability.filter(a => a.status === 'Disponible' && a.occurrence_date >= currentWeek && a.occurrence_date <= plusDays(currentWeek, 5)).length} réponses « Disponible »`;
+    : view === 'readonly'
+      ? `${displayedSeries.length} cours affichés · Consultation uniquement`
+      : `${displayedSeries.length} cours affichés · ${availability.filter(a => a.status === 'Disponible' && a.occurrence_date >= currentWeek && a.occurrence_date <= plusDays(currentWeek, 5)).length} réponses « Disponible »`;
   if (!$('coachManager').classList.contains('hidden')) {
     renderCoachManager();
   }
