@@ -849,7 +849,15 @@ function render() {
 
     notificationButton.onclick = () => openNotificationCenter();
 
-    tabs.append(notificationButton);
+    const pushButton = document.createElement('button');
+    pushButton.type = 'button';
+    pushButton.textContent = '📲 Activer les notifications';
+    pushButton.style.cssText =
+      'margin:5px;padding:7px 10px;font-size:12px';
+
+    pushButton.onclick = () => enableCoachPushNotifications();
+
+    tabs.append(notificationButton, pushButton);
   }
 
   const managing = view === 'manage';
@@ -1113,7 +1121,7 @@ function render() {
         ? displayedSeries
           .filter(x => x.weekday === i + 1 && x.occurrence_date === dayDate)
           .filter(x => {
-              const ex = getException(x);
+            const ex = getException(x);
             return getAssignedIds(ex?.overrides).includes(selected.id);
           }).length
         : 0;
