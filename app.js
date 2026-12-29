@@ -1403,8 +1403,13 @@ function render() {
               t.title = 'Cliquer pour ' + (assignedIds.includes(x.id) ? 'retirer ' + x.name : 'ajouter ' + x.name) + ' · disponibilité : ' + (st || 'pas répondu');
               t.style.cssText = 'border:1px solid transparent;cursor:pointer;font:inherit;font-size:10px;padding:4px 6px';
               if (assignedIds.includes(x.id)) {
-                t.style.outline = '2px solid #16804a';
-                t.style.outlineOffset = '1px';
+                const coachColor = colors[x.name] || '#475569';
+
+                t.style.color = coachColor;
+                t.style.borderColor = coachColor;
+                t.style.backgroundColor = '#f8fafc';
+                t.style.fontWeight = 'bold';
+
                 t.textContent = '✓ ' + x.name + ' · ' + (st || '—');
               }
               t.onclick = () => {
