@@ -1337,13 +1337,19 @@ function render() {
         }
         else if (view === 'readonly') {
           const assignmentInfo = document.createElement('div');
+          assignmentInfo.className = 'tags';
           assignmentInfo.style.cssText =
-            'margin-top:7px;font-size:12px;color:#475569';
+            'display:flex;gap:6px;flex-wrap:wrap;margin-top:7px';
 
-          if (assignedCoachIds.length) {
-            assignmentInfo.textContent = assignedCoaches.length
-              ? assignedCoaches.map(coach => coach.name + ' anime').join(' · ')
-              : 'Pas de coach affecté';
+          if (assignedCoaches.length) {
+            assignedCoaches.forEach(coach => {
+              const tag = document.createElement('span');
+              tag.className = 'tag';
+              tag.textContent = coach.name;
+              tag.style.color = colors[coach.name] || '#475569';
+              tag.style.fontWeight = '800';
+              assignmentInfo.append(tag);
+            });
           } else {
             assignmentInfo.textContent = 'Pas de coach affecté';
           }
