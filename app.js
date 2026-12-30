@@ -1403,13 +1403,8 @@ function render() {
               t.title = 'Cliquer pour ' + (assignedIds.includes(x.id) ? 'retirer ' + x.name : 'ajouter ' + x.name) + ' · disponibilité : ' + (st || 'pas répondu');
               t.style.cssText = 'border:1px solid transparent;cursor:pointer;font:inherit;font-size:10px;padding:4px 6px';
               if (assignedIds.includes(x.id)) {
-                const coachColor = colors[x.name] || '#475569';
-
-                t.style.color = coachColor;
-                t.style.borderColor = coachColor;
-                t.style.backgroundColor = '#f8fafc';
-                t.style.fontWeight = 'bold';
-
+                t.style.outline = '2px solid #16804a';
+                t.style.outlineOffset = '1px';
                 t.textContent = '✓ ' + x.name + ' · ' + (st || '—');
               }
               t.onclick = () => {
@@ -1433,11 +1428,26 @@ function render() {
             assignmentArea.innerHTML = '';
             const actions = document.createElement('div');
             actions.style.cssText = 'display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:5px';
-            const badge = document.createElement('div');
-            badge.className = 'tag';
-            badge.style.cssText = 'display:inline-block;margin:0;background:#d9f7e5;color:#166534;font-weight:900;font-size:11px;padding:5px 7px';
-            badge.textContent = '✓ ' + assignedIds.map(id => coaches.find(x => x.id === id)?.name).filter(Boolean).join(' + ');
-            actions.append(badge);
+            assignedIds.forEach(id => {
+              const coach = coaches.find(x => x.id === id);
+              if (!coach) return;
+
+              const tag = document.createElement('span');
+              tag.className = 'coach-assigned-badge';
+              tag.textContent = coach.name;
+
+              const coachColor = colors[coach.name] || '#475569';
+
+              tag.style.color = coachColor;
+              tag.style.border = '1px solid ' + coachColor;
+              tag.style.backgroundColor = '#f8fafc';
+              tag.style.fontSize = '11px';
+              tag.style.fontWeight = 'bold';
+              tag.style.padding = '5px 7px';
+              tag.style.borderRadius = '6px';
+
+              actions.append(tag);
+            });
             const modify = document.createElement('button');
             modify.textContent = 'Modifier';
             modify.title = 'Modifier la liste des coachs affectés';
