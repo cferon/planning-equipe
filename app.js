@@ -28,7 +28,16 @@ async function enableCoachPushNotifications() {
     if (!('serviceWorker' in navigator) ||
       !('PushManager' in window) ||
       !('Notification' in window)) {
-      notice('Les notifications ne sont pas prises en charge par ce navigateur.');
+
+      notice(
+        'Diagnostic : ' +
+        'ServiceWorker=' + ('serviceWorker' in navigator) +
+        ' | PushManager=' + ('PushManager' in window) +
+        ' | Notification=' + ('Notification' in window) +
+        ' | Mode app=' + window.matchMedia('(display-mode: standalone)').matches +
+        ' | iOS standalone=' + navigator.standalone
+      );
+
       return;
     }
 
