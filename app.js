@@ -121,7 +121,15 @@ async function autoRegisterCoachPush() {
 }
 
 const days = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
-const colors = { Pretty: '#16865a', Marine: '#3264cf', Manuella: '#8750b5', JC: '#bf6b10', Cyrielle: '#d13e8a', Melvil: '#087e8b', Gwen: '#a23e48' };
+const colors = {   
+  Manuella: '#8750b5',  
+  JC: '#E05A00',        
+  Cyrielle: '#d13e8a',      
+  Gwen: '#B51F35',
+  Pretty: '#087e8b',
+  Melvil: '#263b73',
+  Marine: '#704214',    
+};
 let coaches = [], series = [], availability = [], exceptions = [], dayClosures = [], active = '', view = 'all', currentWeek = '', session = null, initBusy = false, currentMember = null, isAdmin = false;
 let cleanupMonths = [];
 let weekLoadVersion = 0;
